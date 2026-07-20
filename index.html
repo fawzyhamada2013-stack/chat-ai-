@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat AI</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .chat-container { width: 100%; max-width: 600px; height: 80vh; background: #ffffff; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); display: flex; flex-direction: column; overflow: hidden; }
+        .chat-header { background: #1a73e8; color: white; padding: 15px; text-align: center; font-size: 1.2rem; font-weight: bold; }
+        .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .message { max-width: 75%; padding: 10px 15px; border-radius: 8px; font-size: 0.95rem; line-height: 1.4; }
+        .user-message { background: #e3f2fd; color: #0d47a1; align-self: flex-start; border-bottom-left-radius: 0; }
+        .ai-message { background: #f1f3f4; color: #202124; align-self: flex-end; border-bottom-right-radius: 0; }
+        .chat-input-area { padding: 15px; background: #f8f9fa; border-top: 1px solid #dee2e6; display: flex; gap: 10px; }
+        .chat-input { flex: 1; padding: 10px; border: 1px solid #ced4da; border-radius: 5px; outline: none; font-size: 1rem; }
+        .chat-submit { background: #1a73e8; color: white; border: none; padding: 0 20px; border-radius: 5px; cursor: pointer; font-size: 1rem; }
+        .chat-submit:hover { background: #1557b0; }
+    </style>
+    <!-- استدعاء المكتبة الرسمية المعتمدة من Google -->
+    <script type="importmap">
+      {
+        "imports": {
+          "@google/genai": "https://esm.run/@google/genai"
+        }
+      }
+    </script>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">Chat AI</div>
+    <div class="chat-messages" id="chatMessages">
+        <div class="message ai-message">مرحباً بك! النظام جاهز الآن. ادخلي المفتاح واكتبي سؤالك للبدء.</div>
+    </div>
+    <div class="chat-input-area">
+        <input type="text" id="chatInput" class="chat-input" placeholder="اكتبي سؤالك هنا..." autocomplete="off">
+        <button id="sendBtn" class="chat-submit">إرسال</button>
+    </div>
+</div>
+
+<script type="module">
+    import { GoogleGenAI } from '@google/genai';
+
+    let API_KEY = sessionStorage.getItem("USER_API_KEY");
+
+    if (!API_KEY) {
+        API_KEY = prompt("يرجى إلصاق مفتاح الـ API الخاص بك هنا:");
+        if (API_KEY) {
+            sessionStorage.setItem("USER_API_KEY", API_KEY.trim());
+        }
+    }
+
+    const ai = new GoogleGenAI({ apiKey: API_KEY });
+    const chatMessages = document.getElementById('chatMessages');
+    const chatInput = document.getElementById('chatInput');
+    const sendBtn = document.getElementById('sendBtn');
+
+    function appendMessage(text, sender) {
+        const messageDiv = document.createElement('div');
+        messageDiv.classList.add('message', `${sender}-message`);
+        messageDiv.innerText = text;
+        chatMessages.appendChild(messageDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    async function handleCommunication() {
+        const query = chatInput.value.trim();
+        if (!query) return;
+
+        if (!API_KEY) {
+            appendMessage("خطأ: يرجى إدخال المفتاح أولاً.", "ai");
+            return;
+        }
+
+        appendMessage(query, 'user');
+        chatInput.value = '';
+
+        appendMessage("جاري التفكير...", "ai");
+        const loadingMessage = chatMessages.lastChild;
+
+        try {
+            // استخدام النموذج المستقر والمجاني
+            const response = await ai.models.generateContent({
+                model: 'gemini-2.0-flash',
+                contents: query,
+            });
+
+            loadingMessage.remove();
+            appendMessage(response.text, 'ai');
+        } catch (error) {
+            loadingMessage.remove();
+            appendMessage(`حدث خطأ: ${error.message}`, 'ai');
+        }
+    }
+
+    sendBtn.addEventListener('click', handleCommunication);
+    chatInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') handleCommunication();
+    });
+</script>
+
+</body>
+</html>
